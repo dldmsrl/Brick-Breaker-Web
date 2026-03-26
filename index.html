@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>벽돌깨기 게임</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            text-align: center;
+            background-color: #f0f0f0;
+        }
+        canvas {
+            border: 1px solid #000;
+            background-color: #fff;
+        }
+        #scoreboard {
+            margin: 20px;
+        }
+        #login {
+            margin-bottom: 20px;
+        }
+        .brick {
+            background-color: #0095DD;
+            display: inline-block;
+            width: 75px;
+            height: 20px;
+            margin: 2px;
+        }
+        .winner {
+            font-size: 24px;
+            color: green;
+        }
+    </style>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.6.1/firebase-database.js"></script>
+</head>
+<body>
+    <h1>벽돌깨기 게임</h1>
+    <div id="login">
+        <input type="text" id="username" placeholder="이름을 입력하세요">
+        <button onclick="login()">로그인</button>
+    </div>
+    <canvas id="gameCanvas" width="480" height="320"></canvas>
+    <div id="scoreboard"></div>
+    <script>
+        const firebaseConfig = {
+            apiKey: "AIzaSyBaa76CgUTXELrIHnJjZ4LxwOglEhqC0ag",
+  authDomain: "my-brick-breaker-game-d5506.firebaseapp.com",
+  databaseURL: "https://my-brick-breaker-game-d5506-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "my-brick-breaker-game-d5506",
+  storageBucket: "my-brick-breaker-game-d5506.firebasestorage.app",
+  messagingSenderId: "337989752664",
+  appId: "1:337989752664:web:22bf6090b87f476c3cf72d"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        let canvas = document.getElementById("gameCanvas");
+        let ctx = canvas.getContext("2d");
+        let x = canvas.width / 2;
+        let y = canvas.height - 30;
+        let dx = 2;
+        let dy = -2;
+        let paddleHeight = 10;
+        let paddleWidth = 75;
+        let paddleX = (canvas.width - paddleWidth) / 2;
+        let bricks = [];
+        let score = 0;
+        let username = '';
+        let isGameOver = false;
+
+        for (let c = 0; c < 5; c++) {
+            bricks[c] = [];
+            for (let r = 0; r < 3; r++) {
+                bricks[c][r] = { x: 0, y: 0, status: 1 };
+            }
+        }
+
+        document.addEventListener("keydown", keyDownHandler);
+        document.addEventListener("keyup", keyUpHandler);
+        let rightPressed = false;
+        let leftPressed = false;
+
+        function keyDownHandler(e) {
+            if (e.key === "Right" || e.key === "ArrowRight") {
+                rightPressed = true;
+            } else if (e.key === "Left" || e.key === "ArrowLeft") {
+                leftPressed = true;
+            }
+        }
+
+        function keyUpHandler(e) {
+            if (e.key === "Right" || e.key === "ArrowRight") {
+                rightPressed = false;
+            } else if (e.key === "Left" || e.key === "ArrowLeft") {
+                leftPressed = false;
+            }
+        }
+
+        function collisionDetection() {
+            for (let c = 0; c < 5; c++) {
+                for (let r = 0; r < 3; r++) {
+                    let b = bricks[c][r];
+                    if (b.status === 1) {
+                        if (x > b.x && x < b.x + 75 && y > b.y && y < b.y + 20) {
+                            dy = -dy;
+                            b.status = 0;
+                            score++;
+                            if (score === 15) {
+                                isGameOver = true;
+                                saveScore();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        function drawBall() {
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, Math.PI * 2);
+            ctx.fillStyle = "#0095DD";
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        function drawPaddle() {
+            ctx.beginPath();
+            ctx.rect(paddleX, canvas.height - paddleHeight, paddleWidth, paddleHeight);
+            ctx.fillStyle = "#0095DD";
+            ctx.fill();
+            ctx.closePath();
+        }
+
+        function drawBricks() {
+            for (let c = 0; c < 5; c++) {
+                for (let r = 0; r < 3; r++) {
+                    if (bricks[c][r].status === 1) {
+                        let brickX = c * (75 + 10) + 30;
+                        let brickY = r * (20 + 10) + 30;
+                        bricks[c][r].x = brickX;
+                        bricks[c][r].y = brickY;
+                        ctx.beginPath();
+                        ctx.rect(brickX, brickY, 75, 20);
+                        ctx.fillStyle = "#0095DD";
+                        ctx.fill();
+                        ctx.closePath();
+                    }
+                }
+            }
+        }
+
+        function draw() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            drawBricks();
+            drawBall();
+            drawPaddle();
+            collisionDetection();
+
+            if (isGameOver) {
+                ctx.font = "30px Arial";
+                ctx.fillStyle = "red";
+                ctx.fillText("게임 오버!", canvas.width / 2 - 75, canvas.height / 2);
+                return;
+            }
+
+            if (x + dx > canvas.width - 10 || x + dx < 10) {
+                dx = -dx;
+            }
+            if (y + dy < 10) {
+                dy = -dy;
+            } else if (y + dy > canvas.height - 10) {
+                if (x > paddleX && x < paddleX + paddleWidth) {
+                    dy = -dy;
+                } else {
+                    isGameOver = true;
+                    saveScore();
+                }
+            }
+
+            if (rightPressed && paddleX < canvas.width - paddleWidth) {
+                paddleX += 7;
+            } else if (leftPressed && paddleX > 0) {
+                paddleX -= 7;
+            }
+
+            x += dx;
+            y += dy;
+            requestAnimationFrame(draw);
+        }
+
+        function login() {
+            username = document.getElementById("username").value;
+            if (username) {
+                document.getElementById("login").style.display = "none";
+                draw();
+                getScores();
+            }
+        }
+
+        function saveScore() {
+            const scoreData = {
+                username: username,
+                score: score
+            };
+            database.ref('scores/').push(scoreData);
+        }
+
+        function getScores() {
+            database.ref('scores/').orderByChild('score').limitToLast(10).on('value', (snapshot) => {
+                let scoreboard = [];
+                snapshot.forEach((childSnapshot) => {
+                    const data = childSnapshot.val();
+                    scoreboard.push(data);
+                });
+                scoreboard.reverse();
+                displayScores(scoreboard);
+            });
+        }
+
+        function displayScores(scoreboard) {
+            const scoreboardDiv = document.getElementById("scoreboard");
+            scoreboardDiv.innerHTML = "<h2>실시간 순위</h2>";
+            scoreboard.forEach((entry, index) => {
+                scoreboardDiv.innerHTML += `<div>${index + 1}. ${entry.username}: ${entry.score}</div>`;
+            });
+        }
+    </script>
+</body>
+</html>
